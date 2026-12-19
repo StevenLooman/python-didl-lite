@@ -1,0 +1,1 @@
+Keep Kodi video albums, TV shows and seasons when parsing DIDL-Lite containers.
