@@ -702,6 +702,24 @@ class Album(Container):
     ]
 
 
+class VideoAlbum(Album):
+    """Video album container used by Kodi."""
+
+    upnp_class = "object.container.album.videoAlbum"
+
+
+class VideoBroadcastShow(VideoAlbum):
+    """A TV show containing seasons."""
+
+    upnp_class = "object.container.album.videoAlbum.videoBroadcastShow"
+
+
+class VideoBroadcastSeason(VideoAlbum):
+    """A season containing episodes."""
+
+    upnp_class = "object.container.album.videoAlbum.videoBroadcastSeason"
+
+
 class MusicAlbum(Album):
     """DIDL Music Album."""
 

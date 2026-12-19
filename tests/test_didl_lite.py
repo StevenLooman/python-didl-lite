@@ -189,6 +189,32 @@ class TestDidlLite:
         item_remade = eval(item_repr)  # pylint: disable=eval-used
         assert ET.tostring(item.to_xml()) == ET.tostring(item_remade.to_xml())
 
+    @pytest.mark.parametrize(
+        "suffix",
+        ["videoAlbum", "videoAlbum.videoBroadcastShow", "videoAlbum.videoBroadcastSeason"],
+    )
+    def test_video_album_from_xml(self, suffix: str) -> None:
+        """Keep video albums, shows and seasons when browsing a media server."""
+        upnp_class = f"object.container.album.{suffix}"
+        didl_string = f"""
+<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
+           xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"
+           xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <container id="12" parentID="4" restricted="1" childCount="3">
+        <dc:title>Example</dc:title>
+        <upnp:class>{upnp_class}</upnp:class>
+    </container>
+</DIDL-Lite>
+"""
+        items = didl_lite.from_xml_string(didl_string, strict=False)
+        assert len(items) == 1
+        album = items[0]
+        assert isinstance(album, didl_lite.Album)
+        assert album.upnp_class == upnp_class
+        assert album.id == "12"
+        assert album.title == "Example"
+        assert album.child_count == "3"
+
     def test_container_from_xml(self) -> None:
         """Test container from XML."""
         didl_string = """
