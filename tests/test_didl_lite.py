@@ -202,6 +202,10 @@ class TestDidlLite:
            xmlns:dc="http://purl.org/dc/elements/1.1/">
     <container id="12" parentID="4" restricted="1" childCount="3">
         <dc:title>Example</dc:title>
+        <upnp:genre>Drama</upnp:genre>
+        <upnp:longDescription>Plot</upnp:longDescription>
+        <upnp:seriesTitle>Example series</upnp:seriesTitle>
+        <upnp:albumArtURI>http://example.com/poster.jpg</upnp:albumArtURI>
         <upnp:class>{upnp_class}</upnp:class>
     </container>
 </DIDL-Lite>
@@ -214,6 +218,19 @@ class TestDidlLite:
         assert album.id == "12"
         assert album.title == "Example"
         assert album.child_count == "3"
+        assert album.genre == "Drama"
+        assert album.long_description == "Plot"
+        assert album.series_title == "Example series"
+        assert album.album_art_uri == "http://example.com/poster.jpg"
+        assert album.actor is None
+
+        album_el = album.to_xml()
+        assert album_el.findtext("upnp:genre") == "Drama"
+        assert album_el.findtext("upnp:longDescription") == "Plot"
+        assert album_el.findtext("upnp:seriesTitle") == "Example series"
+        assert album_el.findtext("upnp:albumArtURI") == "http://example.com/poster.jpg"
+        assert album_el.find("upnp:actor") is None
+        assert album_el.find("dc:longDescription") is None
 
     def test_container_from_xml(self) -> None:
         """Test container from XML."""
