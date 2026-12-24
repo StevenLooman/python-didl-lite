@@ -702,6 +702,46 @@ class Album(Container):
     ]
 
 
+class VideoAlbum(Album):
+    """Video album container used by Kodi."""
+
+    # pylint: disable=too-few-public-methods
+
+    upnp_class = "object.container.album.videoAlbum"
+    # Kodi sends upnp:longDescription. The dc:longDescription of Album has the same
+    # Python key, so to_xml() would write the description twice.
+    didl_properties_defs = [
+        property_def for property_def in Album.didl_properties_defs if property_def[1] != "longDescription"
+    ] + [
+        ("upnp", "genre", "O"),
+        ("upnp", "longDescription", "O"),
+        ("upnp", "rating", "O"),
+        ("upnp", "actor", "O"),
+        ("upnp", "director", "O"),
+        ("upnp", "author", "O"),
+        ("upnp", "albumArtURI", "O"),
+        ("upnp", "seriesTitle", "O"),
+        ("upnp", "episodeCount", "O"),
+        ("upnp", "episodeNumber", "O"),
+        ("upnp", "episodeSeason", "O"),
+        ("upnp", "playbackCount", "O"),
+        ("upnp", "lastPlaybackTime", "O"),
+        ("upnp", "lastPlaybackPosition", "O"),
+    ]
+
+
+class VideoBroadcastShow(VideoAlbum):
+    """A TV show containing seasons."""
+
+    upnp_class = "object.container.album.videoAlbum.videoBroadcastShow"
+
+
+class VideoBroadcastSeason(VideoAlbum):
+    """A season containing episodes."""
+
+    upnp_class = "object.container.album.videoAlbum.videoBroadcastSeason"
+
+
 class MusicAlbum(Album):
     """DIDL Music Album."""
 

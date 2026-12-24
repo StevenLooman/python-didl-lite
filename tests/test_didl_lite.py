@@ -189,6 +189,49 @@ class TestDidlLite:
         item_remade = eval(item_repr)  # pylint: disable=eval-used
         assert ET.tostring(item.to_xml()) == ET.tostring(item_remade.to_xml())
 
+    @pytest.mark.parametrize(
+        "suffix",
+        ["videoAlbum", "videoAlbum.videoBroadcastShow", "videoAlbum.videoBroadcastSeason"],
+    )
+    def test_video_album_from_xml(self, suffix: str) -> None:
+        """Keep video albums, shows and seasons when browsing a media server."""
+        upnp_class = f"object.container.album.{suffix}"
+        didl_string = f"""
+<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
+           xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"
+           xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <container id="12" parentID="4" restricted="1" childCount="3">
+        <dc:title>Example</dc:title>
+        <upnp:genre>Drama</upnp:genre>
+        <upnp:longDescription>Plot</upnp:longDescription>
+        <upnp:seriesTitle>Example series</upnp:seriesTitle>
+        <upnp:albumArtURI>http://example.com/poster.jpg</upnp:albumArtURI>
+        <upnp:class>{upnp_class}</upnp:class>
+    </container>
+</DIDL-Lite>
+"""
+        items = didl_lite.from_xml_string(didl_string, strict=False)
+        assert len(items) == 1
+        album = items[0]
+        assert isinstance(album, didl_lite.Album)
+        assert album.upnp_class == upnp_class
+        assert album.id == "12"
+        assert album.title == "Example"
+        assert album.child_count == "3"
+        assert album.genre == "Drama"
+        assert album.long_description == "Plot"
+        assert album.series_title == "Example series"
+        assert album.album_art_uri == "http://example.com/poster.jpg"
+        assert album.actor is None
+
+        album_el = album.to_xml()
+        assert album_el.findtext("upnp:genre") == "Drama"
+        assert album_el.findtext("upnp:longDescription") == "Plot"
+        assert album_el.findtext("upnp:seriesTitle") == "Example series"
+        assert album_el.findtext("upnp:albumArtURI") == "http://example.com/poster.jpg"
+        assert album_el.find("upnp:actor") is None
+        assert album_el.find("dc:longDescription") is None
+
     def test_container_from_xml(self) -> None:
         """Test container from XML."""
         didl_string = """
