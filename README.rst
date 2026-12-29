@@ -18,7 +18,13 @@ DIDL-Lite resources and documents:
 
 * `UPnP-av-ContentDirectory-v1-Service <http://upnp.org/specs/av/UPnP-av-ContentDirectory-v1-Service.pdf>`_
 * `UPnP-av-ContentDirectory-v2-Service <http://upnp.org/specs/av/UPnP-av-ContentDirectory-v2-Service.pdf>`_
+* `UPnP-av-ContentDirectory-v3-Service <http://upnp.org/specs/av/UPnP-av-ContentDirectory-v3-Service.pdf>`_
+* `UPnP-av-ContentDirectory-v4-Service <http://upnp.org/specs/av/UPnP-av-ContentDirectory-v4-Service.pdf>`_ (Annex B defines the properties and their namespaces, Annex C the classes)
 * `didl-lite-v2.xsd <http://www.upnp.org/schemas/av/didl-lite-v2.xsd>`_
+* `didl-lite-v3.xsd <http://www.upnp.org/schemas/av/didl-lite-v3.xsd>`_
+* `upnp.xsd <http://www.upnp.org/schemas/av/upnp.xsd>`_ (``upnp`` namespace)
+* `Dublin Core Metadata Element Set <https://www.dublincore.org/specifications/dublin-core/dces/>`_ (``dc`` namespace)
+* `Kodi UPnP implementation <https://github.com/xbmc/xbmc/tree/master/xbmc/network/upnp>`_ (source of the video album, TV show and season containers)
 * `mpeg21-didl <http://xml.coverpages.org/mpeg21-didl.html>`_
 
 

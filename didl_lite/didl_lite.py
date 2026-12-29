@@ -692,7 +692,7 @@ class Album(Container):
     upnp_class = "object.container.album"
     didl_properties_defs = Container.didl_properties_defs + [
         ("upnp", "storageMedium", "O"),
-        ("dc", "longDescription", "O"),
+        ("upnp", "longDescription", "O"),
         ("dc", "description", "O"),
         ("dc", "publisher", "O"),
         ("dc", "contributor", "O"),
