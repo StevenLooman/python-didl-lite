@@ -232,6 +232,51 @@ class TestDidlLite:
         assert album_el.find("upnp:actor") is None
         assert album_el.find("dc:longDescription") is None
 
+    def test_album_long_description_namespace(self) -> None:
+        """Test album keeps longDescription in the upnp namespace."""
+        didl_string = """
+<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
+           xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/"
+           xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <container id="1" parentID="0" restricted="1">
+        <dc:title>Album Title</dc:title>
+        <upnp:class>object.container.album</upnp:class>
+        <upnp:longDescription>Plot</upnp:longDescription>
+    </container>
+</DIDL-Lite>"""
+        album = didl_lite.from_xml_string(didl_string)[0]
+        assert isinstance(album, didl_lite.Album)
+        assert album.long_description == "Plot"
+
+        didl_el = ET.fromstring(didl_lite.to_xml_string(album))
+        album_el = didl_el.find("./didl_lite:container", NAMESPACES)
+        assert album_el is not None
+        assert album_el.findtext("./upnp:longDescription", namespaces=NAMESPACES) == "Plot"
+        assert album_el.find("./dc:longDescription", NAMESPACES) is None
+
+    def test_redefined_property_written_once(self) -> None:
+        """Test a property redefined by a subclass is written once, as the subclass defines it."""
+
+        class CustomAlbum(didl_lite.Album):
+            """Album redefining properties of its parent."""
+
+            upnp_class = "object.container.album.customAlbum"
+            didl_properties_defs = didl_lite.Album.didl_properties_defs + [
+                ("upnp", "longDescription", "O"),
+                ("upnp", "rights", "O"),
+            ]
+
+        album = CustomAlbum(
+            id="1", parent_id="0", title="Album Title", restricted="1", long_description="Plot", rights="Rights"
+        )
+
+        didl_el = ET.fromstring(didl_lite.to_xml_string(album))
+        album_el = didl_el.find("./didl_lite:container", NAMESPACES)
+        assert album_el is not None
+        assert [el.text for el in album_el.findall("./upnp:longDescription", NAMESPACES)] == ["Plot"]
+        assert [el.text for el in album_el.findall("./upnp:rights", NAMESPACES)] == ["Rights"]
+        assert album_el.find("./dc:rights", NAMESPACES) is None
+
     def test_container_from_xml(self) -> None:
         """Test container from XML."""
         didl_string = """
