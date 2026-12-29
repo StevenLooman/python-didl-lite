@@ -123,7 +123,7 @@ class DidlObject:
         # pylint: disable=too-many-locals
         properties: dict[str, Any] = {}
 
-        # attributes, Element.items() leaves empty attribute dictionaries unallocated
+        # attributes
         for attr_key, attr_value in xml_el.items():
             key = to_camel_case(attr_key)
             properties[key] = attr_value
