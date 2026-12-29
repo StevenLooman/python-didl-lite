@@ -160,7 +160,9 @@ class DidlObject:
         elements = {"": item_el}
 
         # A subclass can redefine a property of its parent, the last definition wins.
-        property_defs = {didl_property_def_key(property_def): property_def for property_def in self.didl_properties_defs}
+        property_defs = {
+            didl_property_def_key(property_def): property_def for property_def in self.didl_properties_defs
+        }
 
         # properties
         for key, property_def in property_defs.items():
