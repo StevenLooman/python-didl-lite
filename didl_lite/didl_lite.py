@@ -125,7 +125,8 @@ class DidlObject:
 
         # attributes, Element.items() leaves empty attribute dictionaries unallocated
         for attr_key, attr_value in xml_el.items():
-            properties[to_camel_case(attr_key)] = attr_value
+            key = to_camel_case(attr_key)
+            properties[key] = attr_value
 
         # child-nodes, the last one wins if there are multiple with the same key
         res_tag = expand_namespace_tag("didl_lite:res")
@@ -139,7 +140,8 @@ class DidlObject:
 
             namespace, tag = split_namespace_tag(xml_child_node.tag)
             nodes = standard_nodes if namespace in _STANDARD_NAMESPACES else vendor_nodes
-            nodes[to_camel_case(tag)] = xml_child_node
+            key = to_camel_case(tag)
+            nodes[key] = xml_child_node
 
         # vendor extensions never replace attributes or standard child-nodes
         for key, xml_child_node in vendor_nodes.items():
@@ -164,7 +166,8 @@ class DidlObject:
 
         # attributes of child nodes
         for attr_key, attr_value in xml_node.items():
-            properties[key + "_" + to_camel_case(attr_key)] = attr_value
+            node_attr_key = key + "_" + to_camel_case(attr_key)
+            properties[node_attr_key] = attr_value
 
     def to_xml(self) -> ET.Element:
         """Convert self to XML Element."""
@@ -1143,7 +1146,9 @@ def from_xml_el(xml_el: ET.Element, strict: bool = True) -> list[DidlObject | De
 
 def _upnp_class_from_xml_el(xml_el: ET.Element) -> str:
     """Get the upnp:class of an XML Element, empty if there is none."""
-    return xml_el.findtext(expand_namespace_tag("upnp:class"), "").strip()
+    class_tag = expand_namespace_tag("upnp:class")
+    upnp_class = xml_el.findtext(class_tag, "")
+    return upnp_class.strip()
 
 
 def _didl_objects_from_xml_el(xml_el: ET.Element, strict: bool, default_class: str | None = None) -> list[DidlObject]:
@@ -1164,7 +1169,8 @@ def _didl_objects_from_xml_el(xml_el: ET.Element, strict: bool, default_class: s
             if strict:
                 raise DidlLiteException(f"upnp:class {upnp_class} is unknown")
             continue
-        didl_objects.append(didl_object_type.from_xml(child_el, strict))
+        didl_object = didl_object_type.from_xml(child_el, strict)
+        didl_objects.append(didl_object)
 
     return didl_objects
 
@@ -1172,12 +1178,15 @@ def _didl_objects_from_xml_el(xml_el: ET.Element, strict: bool, default_class: s
 def _descriptors_from_xml_el(xml_el: ET.Element, strict: bool) -> list[Descriptor]:
     """Convert the descriptors in an XML Element, skip malformed ones if not strict."""
     descriptors: list[Descriptor] = []
-    for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
+    desc_tag = expand_namespace_tag("didl_lite:desc")
+    for desc_el in xml_el.findall(desc_tag):
         try:
-            descriptors.append(Descriptor.from_xml(desc_el))
+            descriptor = Descriptor.from_xml(desc_el)
         except DidlLiteException:
             if strict:
                 raise
+            continue
+        descriptors.append(descriptor)
     return descriptors
 
 
