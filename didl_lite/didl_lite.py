@@ -159,11 +159,13 @@ class DidlObject:
         item_el = ET.Element(self.tag)
         elements = {"": item_el}
 
+        # A subclass can redefine a property of its parent, the last definition wins.
+        property_defs = {didl_property_def_key(property_def): property_def for property_def in self.didl_properties_defs}
+
         # properties
-        for property_def in self.didl_properties_defs:
+        for key, property_def in property_defs.items():
             if "@" in property_def[1]:
                 continue
-            key = didl_property_def_key(property_def)
 
             if getattr(self, key) is None or key == "res":  # no resources, handled later on
                 continue
@@ -175,11 +177,10 @@ class DidlObject:
             elements[property_def[1]] = property_el
 
         # attributes and property@attributes
-        for property_def in self.didl_properties_defs:
+        for key, property_def in property_defs.items():
             if "@" not in property_def[1]:
                 continue
 
-            key = didl_property_def_key(property_def)
             value = getattr(self, key)
             if value is None:
                 continue
