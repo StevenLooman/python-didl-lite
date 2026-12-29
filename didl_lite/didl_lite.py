@@ -24,6 +24,9 @@ class DidlLiteException(Exception):
 
 # region: DidlObjects
 
+# Elements in these namespaces take precedence over vendor extensions.
+_STANDARD_NAMESPACES = frozenset(NAMESPACES[prefix] for prefix in ("didl_lite", "dc", "upnp"))
+
 # upnp_class to python type mapping
 _upnp_class_map: dict[str, type["DidlObject"]] = {}
 _upnp_class_map_lowercase: dict[str, type["DidlObject"]] = {}
@@ -50,6 +53,9 @@ class DidlObject:
     res: list["Resource"]
     xml_el: ET.Element | None
     descriptors: Sequence["Descriptor"]
+
+    # Names used by the parser and serializer, never taken from a document.
+    _reserved_names: frozenset[str] = frozenset({"self", "strict", "descriptors", "xml_el", "to_xml"})
 
     @classmethod
     def __init_subclass__(cls: type["DidlObject"], **kwargs: Any) -> None:
@@ -117,39 +123,48 @@ class DidlObject:
         # pylint: disable=too-many-locals
         properties: dict[str, Any] = {}
 
-        # attributes
+        # attributes, Element.items() leaves empty attribute dictionaries unallocated
         for attr_key, attr_value in xml_el.items():
-            key = to_camel_case(attr_key)
-            properties[key] = attr_value
+            properties[to_camel_case(attr_key)] = attr_value
 
-        # child-nodes
+        # child-nodes, the last one wins if there are multiple with the same key
         res_tag = expand_namespace_tag("didl_lite:res")
         resources = []
+        standard_nodes: dict[str, ET.Element] = {}
+        vendor_nodes: dict[str, ET.Element] = {}
         for xml_child_node in xml_el:
             if xml_child_node.tag == res_tag:
                 resources.append(Resource.from_xml(xml_child_node))
                 continue
 
-            _, tag = split_namespace_tag(xml_child_node.tag)
-            key = to_camel_case(tag)
-            value = xml_child_node.text
-            properties[key] = value
+            namespace, tag = split_namespace_tag(xml_child_node.tag)
+            nodes = standard_nodes if namespace in _STANDARD_NAMESPACES else vendor_nodes
+            nodes[to_camel_case(tag)] = xml_child_node
 
-            # Element.items() leaves empty attribute dictionaries unallocated.
-            parent_key = key
-            for attr_key, attr_value in xml_child_node.items():
-                key = parent_key + "_" + to_camel_case(attr_key)
-                properties[key] = attr_value
+        # vendor extensions never replace attributes or standard child-nodes
+        for key, xml_child_node in vendor_nodes.items():
+            if key not in properties and key not in standard_nodes:
+                cls._add_node_properties(properties, key, xml_child_node)
+        for key, xml_child_node in standard_nodes.items():
+            cls._add_node_properties(properties, key, xml_child_node)
 
         properties["res"] = properties["resources"] = resources
 
-        # descriptors
-        descriptors = []
-        for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
-            descriptor = Descriptor.from_xml(desc_el)
-            descriptors.append(descriptor)
+        for key in cls._reserved_names:
+            properties.pop(key, None)
+
+        descriptors = _descriptors_from_xml_el(xml_el, strict)
 
         return cls(xml_el=xml_el, descriptors=descriptors, strict=strict, **properties)
+
+    @staticmethod
+    def _add_node_properties(properties: dict[str, Any], key: str, xml_node: ET.Element) -> None:
+        """Add the text and attributes of a child-node to properties."""
+        properties[key] = xml_node.text
+
+        # attributes of child nodes
+        for attr_key, attr_value in xml_node.items():
+            properties[key + "_" + to_camel_case(attr_key)] = attr_value
 
     def to_xml(self) -> ET.Element:
         """Convert self to XML Element."""
@@ -594,6 +609,8 @@ class Container(DidlObject, list):
         ("didl_lite", "@neverPlayable", "O"),
     ]
 
+    _reserved_names = DidlObject._reserved_names | {"children", "extend"}
+
     def __init__(
         self,
         id: str = "",
@@ -619,7 +636,7 @@ class Container(DidlObject, list):
         instance = super().from_xml(xml_el, strict)
 
         # add all children
-        didl_objects = from_xml_el(xml_el, strict)
+        didl_objects = _didl_objects_from_xml_el(xml_el, strict)
         instance.extend(didl_objects)  # pylint: disable=no-member
 
         return instance
@@ -1027,8 +1044,10 @@ class Descriptor:
     @classmethod
     def from_xml(cls, xml_el: ET.Element) -> Self:
         """Initialize from an XML node."""
-        id_ = xml_el.attrib["id"]
-        name_space = xml_el.attrib["nameSpace"]
+        id_ = xml_el.attrib.get("id")
+        name_space = xml_el.attrib.get("nameSpace")
+        if id_ is None or name_space is None:
+            raise DidlLiteException("desc requires both id and nameSpace")
         type_ = xml_el.attrib.get("type")
         text = xml_el.text
         return cls(id_, name_space, type=type_, text=text, xml_el=xml_el)
@@ -1114,19 +1133,30 @@ def from_xml_string(xml_string: str, strict: bool = True) -> list[DidlObject | D
 
 def from_xml_el(xml_el: ET.Element, strict: bool = True) -> list[DidlObject | Descriptor]:
     """Convert XML Element to DIDL Objects."""
-    didl_objects: list[DidlObject | Descriptor] = []
-    object_tags = (expand_namespace_tag("didl_lite:item"), expand_namespace_tag("didl_lite:container"))
-    class_tag = expand_namespace_tag("upnp:class")
     # WiiM Pro and other Linkplay devices can put upnp:class on the root.
-    root_class = None if strict else xml_el.findtext(class_tag)
+    root_class = None if strict else _upnp_class_from_xml_el(xml_el)
+    return [
+        *_didl_objects_from_xml_el(xml_el, strict, root_class),
+        *_descriptors_from_xml_el(xml_el, strict),
+    ]
 
-    # items and containers, in order
+
+def _upnp_class_from_xml_el(xml_el: ET.Element) -> str:
+    """Get the upnp:class of an XML Element, empty if there is none."""
+    return xml_el.findtext(expand_namespace_tag("upnp:class"), "").strip()
+
+
+def _didl_objects_from_xml_el(xml_el: ET.Element, strict: bool, default_class: str | None = None) -> list[DidlObject]:
+    """Convert the items and containers in an XML Element, in order."""
+    didl_objects: list[DidlObject] = []
+    object_tags = (expand_namespace_tag("didl_lite:item"), expand_namespace_tag("didl_lite:container"))
+
     for child_el in xml_el:
         if child_el.tag not in object_tags:
             continue
 
         # construct item
-        upnp_class = child_el.findtext(class_tag) or root_class
+        upnp_class = _upnp_class_from_xml_el(child_el) or default_class
         if not upnp_class:
             continue
         didl_object_type = type_by_upnp_class(upnp_class, strict)
@@ -1134,15 +1164,21 @@ def from_xml_el(xml_el: ET.Element, strict: bool = True) -> list[DidlObject | De
             if strict:
                 raise DidlLiteException(f"upnp:class {upnp_class} is unknown")
             continue
-        didl_object = didl_object_type.from_xml(child_el, strict)
-        didl_objects.append(didl_object)
-
-    # descriptors
-    for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
-        desc = Descriptor.from_xml(desc_el)
-        didl_objects.append(desc)
+        didl_objects.append(didl_object_type.from_xml(child_el, strict))
 
     return didl_objects
+
+
+def _descriptors_from_xml_el(xml_el: ET.Element, strict: bool) -> list[Descriptor]:
+    """Convert the descriptors in an XML Element, skip malformed ones if not strict."""
+    descriptors: list[Descriptor] = []
+    for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
+        try:
+            descriptors.append(Descriptor.from_xml(desc_el))
+        except DidlLiteException:
+            if strict:
+                raise
+    return descriptors
 
 
 # upnp_class to python type mapping

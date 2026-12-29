@@ -1,0 +1,9 @@
+Handle unusual and malformed DIDL-Lite documents better:
+
+- Ignore elements and attributes whose name clashes with an internal name, such as ``strict``, instead of raising a ``TypeError``.
+- No longer add the descriptors of a container to its children as well, which also wrote them twice when converting to XML.
+- With ``strict=False``, skip an item without ``upnp:class`` in a container, instead of giving it the class of the container.
+- Raise a ``DidlLiteException`` for a ``desc`` without ``id`` or ``nameSpace``, or skip it with ``strict=False``, instead of raising a ``KeyError``.
+- No longer let vendor extension elements replace standard properties with the same name.
+- No longer combine the last of a repeated element with attributes of an earlier one.
+- Ignore whitespace around ``upnp:class``.
