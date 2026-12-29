@@ -55,6 +55,31 @@ class TestDidlLite:
         assert not hasattr(item, "non_existing")
         assert item.res == item.resources
 
+    def test_interleaved_resources_and_properties(self) -> None:
+        """Only direct DIDL resources belong to the item, in document order."""
+        didl_string = """
+<DIDL-Lite xmlns="urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/"
+           xmlns:dc="http://purl.org/dc/elements/1.1/"
+           xmlns:upnp="urn:schemas-upnp-org:metadata-1-0/upnp/">
+    <item id="1" parentID="0" restricted="1">
+        <dc:title>Track</dc:title>
+        <res protocolInfo="http-get:*:audio/flac:*">original</res>
+        <upnp:artist role="Performer">Band</upnp:artist>
+        <desc id="1" nameSpace="ns"><res>nested</res></desc>
+        <res xmlns="urn:vendor">extension</res>
+        <res protocolInfo="http-get:*:audio/mpeg:*">alternative</res>
+        <upnp:class>object.item.audioItem.musicTrack</upnp:class>
+    </item>
+</DIDL-Lite>"""
+        items = didl_lite.from_xml_string(didl_string)
+        assert len(items) == 1
+        track = items[0]
+        assert isinstance(track, didl_lite.MusicTrack)
+        assert track.title == "Track"
+        assert track.artist_role == "Performer"
+        assert [resource.uri for resource in track.res] == ["original", "alternative"]
+        assert track.descriptors[0].id == "1"
+
     def test_item_bad_class(self) -> None:
         """Test item from XML that has a badly-cased upnp:class."""
         didl_string = """

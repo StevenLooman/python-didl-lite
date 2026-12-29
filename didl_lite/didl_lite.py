@@ -118,13 +118,16 @@ class DidlObject:
         properties: dict[str, Any] = {}
 
         # attributes
-        for attr_key, attr_value in xml_el.attrib.items():
+        for attr_key, attr_value in xml_el.items():
             key = to_camel_case(attr_key)
             properties[key] = attr_value
 
         # child-nodes
+        res_tag = expand_namespace_tag("didl_lite:res")
+        resources = []
         for xml_child_node in xml_el:
-            if xml_child_node.tag == expand_namespace_tag("didl_lite:res"):
+            if xml_child_node.tag == res_tag:
+                resources.append(Resource.from_xml(xml_child_node))
                 continue
 
             _, tag = split_namespace_tag(xml_child_node.tag)
@@ -132,22 +135,17 @@ class DidlObject:
             value = xml_child_node.text
             properties[key] = value
 
-            # attributes of child nodes
+            # Element.items() leaves empty attribute dictionaries unallocated.
             parent_key = key
-            for attr_key, attr_value in xml_child_node.attrib.items():
+            for attr_key, attr_value in xml_child_node.items():
                 key = parent_key + "_" + to_camel_case(attr_key)
                 properties[key] = attr_value
 
-        # resources
-        resources = []
-        for res_el in xml_el.findall("./didl_lite:res", NAMESPACES):
-            resource = Resource.from_xml(res_el)
-            resources.append(resource)
         properties["res"] = properties["resources"] = resources
 
         # descriptors
         descriptors = []
-        for desc_el in xml_el.findall("./didl_lite:desc", NAMESPACES):
+        for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
             descriptor = Descriptor.from_xml(desc_el)
             descriptors.append(descriptor)
 
@@ -1117,34 +1115,30 @@ def from_xml_string(xml_string: str, strict: bool = True) -> list[DidlObject | D
 def from_xml_el(xml_el: ET.Element, strict: bool = True) -> list[DidlObject | Descriptor]:
     """Convert XML Element to DIDL Objects."""
     didl_objects: list[DidlObject | Descriptor] = []
+    object_tags = (expand_namespace_tag("didl_lite:item"), expand_namespace_tag("didl_lite:container"))
+    class_tag = expand_namespace_tag("upnp:class")
+    # WiiM Pro and other Linkplay devices can put upnp:class on the root.
+    root_class = None if strict else xml_el.findtext(class_tag)
 
     # items and containers, in order
     for child_el in xml_el:
-        if child_el.tag != expand_namespace_tag("didl_lite:item") and child_el.tag != expand_namespace_tag(
-            "didl_lite:container"
-        ):
+        if child_el.tag not in object_tags:
             continue
 
         # construct item
-        upnp_class = child_el.find("./upnp:class", NAMESPACES)
-        if upnp_class is None or not upnp_class.text:
-            if strict:
-                continue
-            # WiiM Pro and possibly other Linkplay devices emit
-            # upnp_class above the item element instead of inside it
-            upnp_class = xml_el.find("./upnp:class", NAMESPACES)
-            if upnp_class is None or not upnp_class.text:
-                continue
-        didl_object_type = type_by_upnp_class(upnp_class.text, strict)
+        upnp_class = child_el.findtext(class_tag) or root_class
+        if not upnp_class:
+            continue
+        didl_object_type = type_by_upnp_class(upnp_class, strict)
         if didl_object_type is None:
             if strict:
-                raise DidlLiteException(f"upnp:class {upnp_class.text} is unknown")
+                raise DidlLiteException(f"upnp:class {upnp_class} is unknown")
             continue
         didl_object = didl_object_type.from_xml(child_el, strict)
         didl_objects.append(didl_object)
 
     # descriptors
-    for desc_el in xml_el.findall("./didl_lite:desc", NAMESPACES):
+    for desc_el in xml_el.findall(expand_namespace_tag("didl_lite:desc")):
         desc = Descriptor.from_xml(desc_el)
         didl_objects.append(desc)
 
