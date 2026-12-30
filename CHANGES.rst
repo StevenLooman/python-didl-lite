@@ -1,3 +1,28 @@
+python-didl-lite 1.6.0 (2026-12-30)
+===================================
+
+Features
+--------
+
+- Add ``VideoAlbum``, ``VideoBroadcastShow`` and ``VideoBroadcastSeason``, so Kodi video albums, TV shows and seasons are kept, including their properties, when parsing DIDL-Lite containers. (#87)
+- Reduce memory use and parsing time for DIDL-Lite listings. (#89)
+
+
+Bugfixes
+--------
+
+- Albums (``object.container.album``) now write ``upnp:longDescription`` instead of ``dc:longDescription`` when converted to XML, so the description survives a round trip. (#90)
+- Handle unusual and malformed DIDL-Lite documents better:
+
+  - Ignore elements and attributes whose name clashes with an internal name, such as ``strict``, instead of raising a ``TypeError``.
+  - No longer add the descriptors of a container to its children as well, which also wrote them twice when converting to XML.
+  - With ``strict=False``, skip an item without ``upnp:class`` in a container, instead of giving it the class of the container.
+  - Raise a ``DidlLiteException`` for a ``desc`` without ``id`` or ``nameSpace``, or skip it with ``strict=False``, instead of raising a ``KeyError``.
+  - No longer let vendor extension elements replace standard properties with the same name.
+  - No longer combine the last of a repeated element with attributes of an earlier one.
+  - Ignore whitespace around ``upnp:class``. (#91)
+
+
 python-didl-lite 1.5.2 (2026-10-21)
 ===================================
 

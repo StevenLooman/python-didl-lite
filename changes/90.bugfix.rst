@@ -1,1 +1,0 @@
-Albums (``object.container.album``) now write ``upnp:longDescription`` instead of ``dc:longDescription`` when converted to XML, so the description survives a round trip.
