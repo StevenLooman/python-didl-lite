@@ -1,0 +1,1 @@
+Add ``VideoAlbum``, ``VideoBroadcastShow`` and ``VideoBroadcastSeason``, so Kodi video albums, TV shows and seasons are kept, including their properties, when parsing DIDL-Lite containers.
